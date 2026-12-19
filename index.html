@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ذروة — Dhirwah</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #0b1020; color: #f8fafc;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+    }
+    #game { display: block; width: 100vw; height: 100vh; touch-action: manipulation; }
+    .hud {
+      position: fixed; top: 18px; left: 18px; right: 18px;
+      display: flex; justify-content: space-between; align-items: center;
+      pointer-events: none; z-index: 10;
+    }
+    .pill {
+      background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(8px); padding: 8px 14px; border-radius: 999px;
+      font-weight: 700; font-size: 15px;
+    }
+    .overlay {
+      position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+      background: rgba(2, 6, 23, 0.65); backdrop-filter: blur(6px); z-index: 20; padding: 20px;
+    }
+    .card {
+      width: 100%; max-width: 360px; text-align: center;
+      background: #0f172a; border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 24px; padding: 28px 22px; box-shadow: 0 24px 60px rgba(0,0,0,0.45);
+    }
+    .title { font-size: 36px; font-weight: 900; letter-spacing: -0.5px; margin-bottom: 6px; }
+    .sub { color: #94a3b8; font-size: 14px; margin-bottom: 22px; }
+    .score-big { font-size: 48px; font-weight: 900; color: #38bdf8; margin: 8px 0 4px; }
+    .btn {
+      width: 100%; border: 0; border-radius: 14px; padding: 14px 18px;
+      font-size: 17px; font-weight: 800; cursor: pointer;
+      background: linear-gradient(135deg, #22c55e, #06b6d4); color: #041019;
+    }
+    .btn:active { transform: scale(0.98); }
+    .hint { margin-top: 12px; font-size: 12px; color: #64748b; }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <div class="pill">الدور: <span id="score">0</span></div>
+    <div class="pill">الأعلى: <span id="best">0</span></div>
+  </div>
+
+  <canvas id="game"></canvas>
+
+  <div class="overlay" id="overlay">
+    <div class="card">
+      <div class="title">ذروة</div>
+      <div class="sub" id="subText">اضغط أو المس الشاشة لتثبيت الطبقة فوق البرج</div>
+      <div class="score-big" id="finalScore" style="display:none;">0</div>
+      <button class="btn" id="startBtn">ابدأ اللعب</button>
+      <div class="hint">مسطرة (Space) أو نقر سريع للتثبيت</div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const bestEl = document.getElementById('best');
+    const overlay = document.getElementById('overlay');
+    const startBtn = document.getElementById('startBtn');
+    const subText = document.getElementById('subText');
+    const finalScore = document.getElementById('finalScore');
+
+    const BEST_KEY = 'dhirwah_best_v1';
+    let best = Number(localStorage.getItem(BEST_KEY) || 0);
+    bestEl.textContent = best;
+
+    const BLOCK_H = 34;
+    let dpr = 1, w = 0, h = 0;
+    let stack = [], debris = [], current = null;
+    let score = 0, combo = 0, cameraY = 0, targetCameraY = 0;
+    let state = 'menu'; // menu | playing | gameover
+    let hue = 195;
+
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = window.innerWidth;
+      h = window.innerHeight;
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function blockColor(index) {
+      return `hsl(${(hue + index * 9) % 360}, 78%, 56%)`;
+    }
+
+    function resetGame() {
+      hue = Math.floor(Math.random() * 360);
+      score = 0; combo = 0;
+      cameraY = 0; targetCameraY = 0;
+      debris = [];
+      const baseW = Math.min(240, w * 0.62);
+      stack = [{
+        x: (w - baseW) / 2,
+        y: h - 140,
+        w: baseW,
+        h: BLOCK_H,
+        color: blockColor(0)
+      }];
+      scoreEl.textContent = 0;
+      spawnNext();
+      state = 'playing';
+      overlay.style.display = 'none';
+    }
+
+    function spawnNext() {
+      const top = stack[stack.length - 1];
+      const level = stack.length;
+      const dir = level % 2 === 0 ? 1 : -1;
+      const speed = Math.min(2.4 + level * 0.14, 7.2);
+      current = {
+        x: dir === 1 ? -top.w : w,
+        y: top.y - BLOCK_H,
+        w: top.w,
+        h: BLOCK_H,
+        dir,
+        speed,
+        color: blockColor(level)
+      };
+      if (stack.length > 6) {
+        targetCameraY = (stack.length - 6) * BLOCK_H;
+      }
+    }
+
+    function placeBlock() {
+      if (state !== 'playing' || !current) return;
+      const top = stack[stack.length - 1];
+      const delta = current.x - top.x;
+      const absDelta = Math.abs(delta);
+      const snapTol = 7;
+
+      if (absDelta >= top.w) {
+        debris.push({ ...current, vy: 0, vr: current.dir * 0.08, rot: 0 });
+        gameOver();
+        return;
+      }
+
+      let placed;
+      if (absDelta <= snapTol) {
+        combo++;
+        placed = { x: top.x, y: current.y, w: top.w, h: BLOCK_H, color: current.color };
+      } else {
+        combo = 0;
+        const newW = top.w - absDelta;
+        const newX = delta > 0 ? current.x : top.x;
+        placed = { x: newX, y: current.y, w: newW, h: BLOCK_H, color: current.color };
+
+        const cutW = absDelta;
+        const cutX = delta > 0 ? top.x + top.w : current.x;
+        debris.push({
+          x: cutX, y: current.y, w: cutW, h: BLOCK_H,
+          color: current.color, vy: 0, vr: (delta > 0 ? 1 : -1) * 0.09, rot: 0
+        });
+      }
+
+      stack.push(placed);
+      score++;
+      scoreEl.textContent = score;
+      if (score > best) {
+        best = score;
+        bestEl.textContent = best;
+        localStorage.setItem(BEST_KEY, String(best));
+      }
+      spawnNext();
+    }
+
+    function gameOver() {
+      state = 'gameover';
+      finalScore.textContent = score;
+      finalScore.style.display = 'block';
+      subText.textContent = combo >= 3 ? `سلسلة تثبيت رائعة! (${combo})` : 'انتهت المحاولة — جرّب تتجاوز رقمك';
+      startBtn.textContent = 'إعادة المحاولة';
+      overlay.style.display = 'flex';
+    }
+
+    function update() {
+      cameraY += (targetCameraY - cameraY) * 0.12;
+      if (state === 'playing' && current) {
+        current.x += current.speed * current.dir;
+        if (current.x + current.w > w - 12 && current.dir === 1) current.dir = -1;
+        if (current.x < 12 && current.dir === -1) current.dir = 1;
+      }
+      for (let i = debris.length - 1; i >= 0; i--) {
+        const d = debris[i];
+        d.vy += 0.45;
+        d.y += d.vy;
+        d.rot += d.vr;
+        if (d.y - cameraY > h + 120) debris.splice(i, 1);
+      }
+    }
+
+    function draw() {
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, '#0b1020');
+      grad.addColorStop(1, '#1e293b');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.save();
+      ctx.translate(0, cameraY);
+
+      for (const b of stack) {
+        ctx.fillStyle = b.color;
+        ctx.fillRect(b.x, b.y, b.w, b.h - 2);
+      }
+
+      if (current && state === 'playing') {
+        ctx.fillStyle = current.color;
+        ctx.fillRect(current.x, current.y, current.w, current.h - 2);
+      }
+
+      for (const d of debris) {
+        ctx.save();
+        ctx.translate(d.x + d.w / 2, d.y + d.h / 2);
+        ctx.rotate(d.rot);
+        ctx.fillStyle = d.color;
+        ctx.fillRect(-d.w / 2, -d.h / 2, d.w, d.h - 2);
+        ctx.restore();
+      }
+
+      ctx.restore();
+      update();
+      requestAnimationFrame(draw);
+    }
+
+    startBtn.addEventListener('click', resetGame);
+    canvas.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      placeBlock();
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (state !== 'playing') resetGame();
+        else placeBlock();
+      }
+    });
+
+    draw();
+  </script>
+</body>
+</html>
