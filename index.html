@@ -13,55 +13,208 @@
     }
     #game { display: block; width: 100vw; height: 100vh; touch-action: manipulation; }
     .hud {
-      position: fixed; top: 18px; left: 18px; right: 18px;
-      display: flex; justify-content: space-between; align-items: center;
-      pointer-events: none; z-index: 10;
+      position: fixed; top: 14px; left: 14px; right: 14px;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      pointer-events: none; z-index: 10; flex-wrap: wrap;
     }
-    .pill {
-      background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(255, 255, 255, 0.14);
-      backdrop-filter: blur(8px); padding: 8px 14px; border-radius: 999px;
-      font-weight: 700; font-size: 15px;
+    .hud-group { display: flex; gap: 8px; align-items: center; pointer-events: auto; flex-wrap: wrap; }
+    .pill, .ctrl-btn, .ctrl-select {
+      background: rgba(15, 23, 42, 0.82); border: 1px solid rgba(255, 255, 255, 0.18);
+      backdrop-filter: blur(8px); padding: 7px 12px; border-radius: 999px;
+      font-weight: 700; font-size: 13px; color: #f8fafc;
     }
+    .ctrl-btn, .ctrl-select { cursor: pointer; }
+    .ctrl-btn:active { transform: scale(0.96); }
     .overlay {
       position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
-      background: rgba(2, 6, 23, 0.65); backdrop-filter: blur(6px); z-index: 20; padding: 20px;
+      background: rgba(2, 6, 23, 0.68); backdrop-filter: blur(6px); z-index: 20; padding: 18px;
     }
     .card {
-      width: 100%; max-width: 360px; text-align: center;
-      background: #0f172a; border: 1px solid rgba(255, 255, 255, 0.12);
-      border-radius: 24px; padding: 28px 22px; box-shadow: 0 24px 60px rgba(0,0,0,0.45);
+      width: 100%; max-width: 430px; text-align: center;
+      background: #0f172a; border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 24px; padding: 24px 20px; box-shadow: 0 24px 60px rgba(0,0,0,0.5);
+      max-height: 92vh; overflow-y: auto;
     }
-    .title { font-size: 36px; font-weight: 900; letter-spacing: -0.5px; margin-bottom: 6px; }
-    .sub { color: #94a3b8; font-size: 14px; margin-bottom: 22px; }
-    .score-big { font-size: 48px; font-weight: 900; color: #38bdf8; margin: 8px 0 4px; }
+    .title { font-size: 34px; font-weight: 900; margin-bottom: 4px; }
+    .sub { color: #94a3b8; font-size: 13px; margin-bottom: 14px; }
+    .score-big { font-size: 46px; font-weight: 900; color: #38bdf8; margin: 4px 0 10px; }
+    .section-label { font-size: 12px; color: #cbd5e1; font-weight: 700; margin-bottom: 6px; }
+    .row-opts { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin-bottom: 14px; }
+    .chip {
+      border: 1px solid rgba(255,255,255,0.16); background: rgba(30,41,59,0.88);
+      color: #e2e8f0; border-radius: 999px; padding: 6px 11px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .chip.active { background: #38bdf8; color: #041019; border-color: #38bdf8; }
     .btn {
-      width: 100%; border: 0; border-radius: 14px; padding: 14px 18px;
-      font-size: 17px; font-weight: 800; cursor: pointer;
+      width: 100%; border: 0; border-radius: 14px; padding: 13px 18px;
+      font-size: 16px; font-weight: 800; cursor: pointer;
       background: linear-gradient(135deg, #22c55e, #06b6d4); color: #041019;
     }
     .btn:active { transform: scale(0.98); }
-    .hint { margin-top: 12px; font-size: 12px; color: #64748b; }
+    .hint { margin-top: 10px; font-size: 12px; color: #94a3b8; }
   </style>
 </head>
 <body>
   <div class="hud">
-    <div class="pill">الدور: <span id="score">0</span></div>
-    <div class="pill">الأعلى: <span id="best">0</span></div>
+    <div class="hud-group" style="pointer-events: none;">
+      <div class="pill"><span id="lblScore">الدور</span>: <span id="score">0</span></div>
+      <div class="pill"><span id="lblBest">الأعلى</span>: <span id="best">0</span></div>
+    </div>
+    <div class="hud-group">
+      <select class="ctrl-select" id="langSelect" aria-label="Language">
+        <option value="ar">العربية</option>
+        <option value="en">English</option>
+        <option value="de">Deutsch</option>
+        <option value="fr">Français</option>
+        <option value="ko">한국어</option>
+        <option value="es">Español</option>
+        <option value="ja">日本語</option>
+        <option value="tr">Türkçe</option>
+        <option value="pt">Português</option>
+      </select>
+      <button class="ctrl-btn" id="bgToggle" type="button">خلفية</button>
+    </div>
   </div>
 
   <canvas id="game"></canvas>
 
   <div class="overlay" id="overlay">
     <div class="card">
-      <div class="title">ذروة</div>
+      <div class="title" id="gameTitle">ذروة</div>
       <div class="sub" id="subText">اضغط أو المس الشاشة لتثبيت الطبقة فوق البرج</div>
       <div class="score-big" id="finalScore" style="display:none;">0</div>
+
+      <div class="section-label" id="lblLangSection">اللغة</div>
+      <div class="row-opts" id="langRow">
+        <button class="chip" data-lang="ar" type="button">العربية</button>
+        <button class="chip" data-lang="en" type="button">English</button>
+        <button class="chip" data-lang="de" type="button">Deutsch</button>
+        <button class="chip" data-lang="fr" type="button">Français</button>
+        <button class="chip" data-lang="ko" type="button">한국어</button>
+        <button class="chip" data-lang="es" type="button">Español</button>
+        <button class="chip" data-lang="ja" type="button">日本語</button>
+        <button class="chip" data-lang="tr" type="button">Türkçe</button>
+        <button class="chip" data-lang="pt" type="button">Português</button>
+      </div>
+
+      <div class="section-label" id="lblThemeSection">الخلفيات والثيمات</div>
+      <div class="row-opts" id="themeRow">
+        <button class="chip" data-theme="night" type="button" id="tNight">ليلي</button>
+        <button class="chip" data-theme="desert" type="button" id="tDesert">رملي</button>
+        <button class="chip" data-theme="aurora" type="button" id="tAurora">شفق</button>
+        <button class="chip" data-theme="sunset" type="button" id="tSunset">غروب</button>
+        <button class="chip" data-theme="ocean" type="button" id="tOcean">محيط</button>
+        <button class="chip" data-theme="neon" type="button" id="tNeon">نيون</button>
+      </div>
+
       <button class="btn" id="startBtn">ابدأ اللعب</button>
-      <div class="hint">مسطرة (Space) أو نقر سريع للتثبيت</div>
+      <div class="hint" id="hintText">مسطرة (Space) أو نقر سريع للتثبيت</div>
     </div>
   </div>
 
   <script>
+    const THEMES = {
+      night:  { top: '#0b1020', bottom: '#1e293b', hue: 195 },
+      desert: { top: '#2b190d', bottom: '#7c4a21', hue: 32  },
+      aurora: { top: '#071b24', bottom: '#14532d', hue: 155 },
+      sunset: { top: '#2a0c26', bottom: '#9a3412', hue: 14  },
+      ocean:  { top: '#061c33', bottom: '#0e7490', hue: 192 },
+      neon:   { top: '#14072b', bottom: '#4c1d95', hue: 285 }
+    };
+
+    const I18N = {
+      ar: {
+        dir: 'rtl', title: 'ذروة', score: 'الدور', best: 'الأعلى',
+        langSec: 'اللغة', themeSec: 'الخلفيات والثيمات',
+        start: 'ابدأ اللعب', retry: 'إعادة المحاولة',
+        subStart: 'اضغط أو المس الشاشة لتثبيت الطبقة فوق البرج',
+        subOver: 'انتهت المحاولة — جرّب تتجاوز رقمك',
+        combo: (n) => `سلسلة تثبيت رائعة! (${n})`,
+        hint: 'مسطرة (Space) أو نقر سريع للتثبيت', bgHud: 'خلفية',
+        themes: { night: 'ليلي', desert: 'رملي', aurora: 'شفق', sunset: 'غروب', ocean: 'محيط', neon: 'نيون' }
+      },
+      en: {
+        dir: 'ltr', title: 'Dhirwah', score: 'Score', best: 'Best',
+        langSec: 'Language', themeSec: 'Backgrounds & Themes',
+        start: 'Start Game', retry: 'Try Again',
+        subStart: 'Tap or click to lock each layer onto the tower',
+        subOver: 'Game over — beat your high score',
+        combo: (n) => `Awesome streak! (${n})`,
+        hint: 'Press Space or tap quickly to lock', bgHud: 'Theme',
+        themes: { night: 'Night', desert: 'Desert', aurora: 'Aurora', sunset: 'Sunset', ocean: 'Ocean', neon: 'Neon' }
+      },
+      de: {
+        dir: 'ltr', title: 'Dhirwah', score: 'Runde', best: 'Rekord',
+        langSec: 'Sprache', themeSec: 'Hintergründe & Themen',
+        start: 'Spiel starten', retry: 'Nochmal versuchen',
+        subStart: 'Tippe oder klicke, um die Schicht auf dem Turm zu fixieren',
+        subOver: 'Runde vorbei — knack deinen Rekord',
+        combo: (n) => `Starke Serie! (${n})`,
+        hint: 'Leertaste (Space) oder schnelles Tippen', bgHud: 'Design',
+        themes: { night: 'Nacht', desert: 'Wüste', aurora: 'Polarlicht', sunset: 'Sonnenuntergang', ocean: 'Ozean', neon: 'Neon' }
+      },
+      fr: {
+        dir: 'ltr', title: 'Dhirwah', score: 'Score', best: 'Record',
+        langSec: 'Langue', themeSec: 'Arrière-plans & Thèmes',
+        start: 'Commencer', retry: 'Réessayer',
+        subStart: 'Appuie ou clique pour poser chaque couche sur la tour',
+        subOver: 'Fin de partie — bats ton record',
+        combo: (n) => `Super série ! (${n})`,
+        hint: 'Espace ou clic rapide pour poser', bgHud: 'Thème',
+        themes: { night: 'Nuit', desert: 'Désert', aurora: 'Aurore', sunset: 'Coucher', ocean: 'Océan', neon: 'Néon' }
+      },
+      ko: {
+        dir: 'ltr', title: '디르와', score: '점수', best: '최고',
+        langSec: '언어', themeSec: '배경 및 테마',
+        start: '게임 시작', retry: '다시 시도',
+        subStart: '화면이나 클릭으로 블록을 탑 위에 고정하세요',
+        subOver: '게임 종료 — 최고 기록에 도전하세요',
+        combo: (n) => `연속 성공! (${n})`,
+        hint: '스페이스바 또는 빠른 터치로 고정', bgHud: '테마',
+        themes: { night: '야간', desert: '사막', aurora: '오로라', sunset: '노을', ocean: '바다', neon: '네온' }
+      },
+      es: {
+        dir: 'ltr', title: 'Dhirwah', score: 'Turno', best: 'Máximo',
+        langSec: 'Idioma', themeSec: 'Fondos y Temas',
+        start: 'Empezar', retry: 'Reintentar',
+        subStart: 'Toca o haz clic para fijar cada capa en la torre',
+        subOver: 'Fin del intento — supera tu marca',
+        combo: (n) => `¡Racha increíble! (${n})`,
+        hint: 'Espacio o toque rápido para fijar', bgHud: 'Fondo',
+        themes: { night: 'Noche', desert: 'Desierto', aurora: 'Aurora', sunset: 'Atardecer', ocean: 'Océano', neon: 'Neón' }
+      },
+      ja: {
+        dir: 'ltr', title: 'ディルワ', score: 'スコア', best: 'ベスト',
+        langSec: '言語', themeSec: '背景・テーマ',
+        start: 'スタート', retry: 'もう一度',
+        subStart: 'タップまたはクリックでタワーにブロックを固定',
+        subOver: 'ゲームオーバー — 記録を更新しよう',
+        combo: (n) => `連続コンボ！ (${n})`,
+        hint: 'スペースキーまたは素早いタップ', bgHud: '背景',
+        themes: { night: 'ナイト', desert: 'デザート', aurora: 'オーロラ', sunset: 'サンセット', ocean: 'オーシャン', neon: 'ネオン' }
+      },
+      tr: {
+        dir: 'ltr', title: 'Dhirwah', score: 'Tur', best: 'En İyi',
+        langSec: 'Dil', themeSec: 'Arka Planlar ve Temalar',
+        start: 'Oyuna Başla', retry: 'Tekrar Dene',
+        subStart: 'Katmanı kulenin üzerine sabitlemek için dokun veya tıkla',
+        subOver: 'Deneme bitti — rekorunu geç',
+        combo: (n) => `Harika seri! (${n})`,
+        hint: 'Boşluk (Space) veya hızlı dokunuş', bgHud: 'Tema',
+        themes: { night: 'Gece', desert: 'Çöl', aurora: 'Aurora', sunset: 'Gün Batımı', ocean: 'Okyanus', neon: 'Neon' }
+      },
+      pt: {
+        dir: 'ltr', title: 'Dhirwah', score: 'Pontos', best: 'Recorde',
+        langSec: 'Idioma', themeSec: 'Fundos e Temas',
+        start: 'Começar', retry: 'Tentar novamente',
+        subStart: 'Toque ou clique para encaixar cada camada na torre',
+        subOver: 'Fim de jogo — supere seu recorde',
+        combo: (n) => `Sequência incrível! (${n})`,
+        hint: 'Espaço ou toque rápido para encaixar', bgHud: 'Fundo',
+        themes: { night: 'Noite', desert: 'Deserto', aurora: 'Aurora', sunset: 'Pôr do sol', ocean: 'Oceano', neon: 'Neon' }
+      }
+    };
+
     const canvas = document.getElementById('game');
     const ctx = canvas.getContext('2d');
     const scoreEl = document.getElementById('score');
@@ -70,17 +223,63 @@
     const startBtn = document.getElementById('startBtn');
     const subText = document.getElementById('subText');
     const finalScore = document.getElementById('finalScore');
+    const langSelect = document.getElementById('langSelect');
+    const bgToggle = document.getElementById('bgToggle');
 
     const BEST_KEY = 'dhirwah_best_v1';
+    const LANG_KEY = 'dhirwah_lang_v1';
+    const THEME_KEY = 'dhirwah_theme_v1';
+
     let best = Number(localStorage.getItem(BEST_KEY) || 0);
+    let lang = localStorage.getItem(LANG_KEY) || 'ar';
+    let themeKey = localStorage.getItem(THEME_KEY) || 'night';
+    if (!THEMES[themeKey]) themeKey = 'night';
+    if (!I18N[lang]) lang = 'ar';
+
     bestEl.textContent = best;
 
     const BLOCK_H = 34;
     let dpr = 1, w = 0, h = 0;
     let stack = [], debris = [], current = null;
     let score = 0, combo = 0, cameraY = 0, targetCameraY = 0;
-    let state = 'menu'; // menu | playing | gameover
-    let hue = 195;
+    let state = 'menu';
+    let hue = THEMES[themeKey].hue;
+
+    function applyUI() {
+      const t = I18N[lang];
+      document.documentElement.lang = lang;
+      document.documentElement.dir = t.dir;
+      langSelect.value = lang;
+      document.getElementById('gameTitle').textContent = t.title;
+      document.getElementById('lblScore').textContent = t.score;
+      document.getElementById('lblBest').textContent = t.best;
+      document.getElementById('lblLangSection').textContent = t.langSec;
+      document.getElementById('lblThemeSection').textContent = t.themeSec;
+      document.getElementById('hintText').textContent = t.hint;
+      bgToggle.textContent = t.bgHud;
+
+      document.getElementById('tNight').textContent = t.themes.night;
+      document.getElementById('tDesert').textContent = t.themes.desert;
+      document.getElementById('tAurora').textContent = t.themes.aurora;
+      document.getElementById('tSunset').textContent = t.themes.sunset;
+      document.getElementById('tOcean').textContent = t.themes.ocean;
+      document.getElementById('tNeon').textContent = t.themes.neon;
+
+      if (state === 'menu') {
+        subText.textContent = t.subStart;
+        startBtn.textContent = t.start;
+      } else if (state === 'gameover') {
+        startBtn.textContent = t.retry;
+        subText.textContent = combo >= 3 ? t.combo(combo) : t.subOver;
+      }
+
+      document.querySelectorAll('#langRow .chip').forEach(el => {
+        el.classList.toggle('active', el.dataset.lang === lang);
+      });
+      document.querySelectorAll('#themeRow .chip').forEach(el => {
+        el.classList.toggle('active', el.dataset.theme === themeKey);
+      });
+    }
 
     function resize() {
       dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -97,19 +296,30 @@
       return `hsl(${(hue + index * 9) % 360}, 78%, 56%)`;
     }
 
+    function setLanguage(nextLang) {
+      if (!I18N[nextLang]) return;
+      lang = nextLang;
+      localStorage.setItem(LANG_KEY, lang);
+      applyUI();
+    }
+
+    function setTheme(nextTheme) {
+      if (!THEMES[nextTheme]) return;
+      themeKey = nextTheme;
+      localStorage.setItem(THEME_KEY, themeKey);
+      hue = THEMES[themeKey].hue;
+      stack.forEach((b, i) => b.color = blockColor(i));
+      if (current) current.color = blockColor(stack.length);
+      applyUI();
+    }
+
     function resetGame() {
-      hue = Math.floor(Math.random() * 360);
+      hue = THEMES[themeKey].hue;
       score = 0; combo = 0;
       cameraY = 0; targetCameraY = 0;
       debris = [];
       const baseW = Math.min(240, w * 0.62);
-      stack = [{
-        x: (w - baseW) / 2,
-        y: h - 140,
-        w: baseW,
-        h: BLOCK_H,
-        color: blockColor(0)
-      }];
+      stack = [{ x: (w - baseW) / 2, y: h - 140, w: baseW, h: BLOCK_H, color: blockColor(0) }];
       scoreEl.textContent = 0;
       spawnNext();
       state = 'playing';
@@ -122,17 +332,10 @@
       const dir = level % 2 === 0 ? 1 : -1;
       const speed = Math.min(2.4 + level * 0.14, 7.2);
       current = {
-        x: dir === 1 ? -top.w : w,
-        y: top.y - BLOCK_H,
-        w: top.w,
-        h: BLOCK_H,
-        dir,
-        speed,
-        color: blockColor(level)
+        x: dir === 1 ? -top.w : w, y: top.y - BLOCK_H,
+        w: top.w, h: BLOCK_H, dir, speed, color: blockColor(level)
       };
-      if (stack.length > 6) {
-        targetCameraY = (stack.length - 6) * BLOCK_H;
-      }
+      if (stack.length > 6) targetCameraY = (stack.length - 6) * BLOCK_H;
     }
 
     function placeBlock() {
@@ -140,16 +343,13 @@
       const top = stack[stack.length - 1];
       const delta = current.x - top.x;
       const absDelta = Math.abs(delta);
-      const snapTol = 7;
-
       if (absDelta >= top.w) {
         debris.push({ ...current, vy: 0, vr: current.dir * 0.08, rot: 0 });
         gameOver();
         return;
       }
-
       let placed;
-      if (absDelta <= snapTol) {
+      if (absDelta <= 7) {
         combo++;
         placed = { x: top.x, y: current.y, w: top.w, h: BLOCK_H, color: current.color };
       } else {
@@ -157,15 +357,9 @@
         const newW = top.w - absDelta;
         const newX = delta > 0 ? current.x : top.x;
         placed = { x: newX, y: current.y, w: newW, h: BLOCK_H, color: current.color };
-
-        const cutW = absDelta;
         const cutX = delta > 0 ? top.x + top.w : current.x;
-        debris.push({
-          x: cutX, y: current.y, w: cutW, h: BLOCK_H,
-          color: current.color, vy: 0, vr: (delta > 0 ? 1 : -1) * 0.09, rot: 0
-        });
+        debris.push({ x: cutX, y: current.y, w: absDelta, h: BLOCK_H, color: current.color, vy: 0, vr: (delta > 0 ? 1 : -1) * 0.09, rot: 0 });
       }
-
       stack.push(placed);
       score++;
       scoreEl.textContent = score;
@@ -181,8 +375,7 @@
       state = 'gameover';
       finalScore.textContent = score;
       finalScore.style.display = 'block';
-      subText.textContent = combo >= 3 ? `سلسلة تثبيت رائعة! (${combo})` : 'انتهت المحاولة — جرّب تتجاوز رقمك';
-      startBtn.textContent = 'إعادة المحاولة';
+      applyUI();
       overlay.style.display = 'flex';
     }
 
@@ -195,33 +388,23 @@
       }
       for (let i = debris.length - 1; i >= 0; i--) {
         const d = debris[i];
-        d.vy += 0.45;
-        d.y += d.vy;
-        d.rot += d.vr;
+        d.vy += 0.45; d.y += d.vy; d.rot += d.vr;
         if (d.y - cameraY > h + 120) debris.splice(i, 1);
       }
     }
 
     function draw() {
+      const th = THEMES[themeKey];
       const grad = ctx.createLinearGradient(0, 0, 0, h);
-      grad.addColorStop(0, '#0b1020');
-      grad.addColorStop(1, '#1e293b');
+      grad.addColorStop(0, th.top);
+      grad.addColorStop(1, th.bottom);
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, w, h);
 
       ctx.save();
       ctx.translate(0, cameraY);
-
-      for (const b of stack) {
-        ctx.fillStyle = b.color;
-        ctx.fillRect(b.x, b.y, b.w, b.h - 2);
-      }
-
-      if (current && state === 'playing') {
-        ctx.fillStyle = current.color;
-        ctx.fillRect(current.x, current.y, current.w, current.h - 2);
-      }
-
+      for (const b of stack) { ctx.fillStyle = b.color; ctx.fillRect(b.x, b.y, b.w, b.h - 2); }
+      if (current && state === 'playing') { ctx.fillStyle = current.color; ctx.fillRect(current.x, current.y, current.w, current.h - 2); }
       for (const d of debris) {
         ctx.save();
         ctx.translate(d.x + d.w / 2, d.y + d.h / 2);
@@ -230,25 +413,26 @@
         ctx.fillRect(-d.w / 2, -d.h / 2, d.w, d.h - 2);
         ctx.restore();
       }
-
       ctx.restore();
       update();
       requestAnimationFrame(draw);
     }
 
-    startBtn.addEventListener('click', resetGame);
-    canvas.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      placeBlock();
+    langSelect.addEventListener('change', (e) => { e.stopPropagation(); setLanguage(e.target.value); });
+    bgToggle.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const order = Object.keys(THEMES);
+      setTheme(order[(order.indexOf(themeKey) + 1) % order.length]);
     });
+    document.querySelectorAll('#langRow .chip').forEach(btn => btn.addEventListener('click', () => setLanguage(btn.dataset.lang)));
+    document.querySelectorAll('#themeRow .chip').forEach(btn => btn.addEventListener('click', () => setTheme(btn.dataset.theme)));
+    startBtn.addEventListener('click', resetGame);
+    canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); placeBlock(); });
     window.addEventListener('keydown', (e) => {
-      if (e.code === 'Space') {
-        e.preventDefault();
-        if (state !== 'playing') resetGame();
-        else placeBlock();
-      }
+      if (e.code === 'Space') { e.preventDefault(); if (state !== 'playing') resetGame(); else placeBlock(); }
     });
 
+    applyUI();
     draw();
   </script>
 </body>
